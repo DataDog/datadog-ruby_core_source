@@ -1,7 +1,6 @@
 name: Test dd-trace-rb compilation
 
 on:
-  push:
   pull_request:
   workflow_call:
   workflow_dispatch:
@@ -46,7 +45,7 @@ jobs:
           - { ruby_version: '4.1.0-preview2' } # Uses own headers
 
     steps:
-      - uses: ruby/setup-ruby@651ff0d62c5c79bed6d53ec518387aae20e72c1a # v1.329.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: ${{ matrix.ruby_version }}
           bundler: latest
@@ -84,3 +83,13 @@ jobs:
           else
             echo "✅ Got expected failure"
           fi
+
+  result:
+    if: ${{ always() }}
+    name: dd-trace-rb compilation result
+    runs-on: ubuntu-24.04
+    needs:
+      - test-compilation
+    steps:
+      - run: exit 1
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
