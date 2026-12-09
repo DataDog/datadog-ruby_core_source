@@ -8,7 +8,7 @@ on:
 
 jobs:
   test-compilation:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     name: "Ruby:${{ matrix.ruby_version }}"
     strategy:
       fail-fast: false
