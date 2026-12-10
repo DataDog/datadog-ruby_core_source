@@ -56,10 +56,23 @@ jobs:
         with:
           repository: Datadog/dd-trace-rb
           path: dd-trace-rb
+      # Bundler's cooldown never excludes locked versions, so resolving against
+      # dd-trace-rb's lock keeps fresh first-party gems like libdatadog usable.
+      # A Ruby without a committed lock can only resolve from scratch, where
+      # the cooldown would reject them.
+      - name: Select dd-trace-rb's locked gemfile
+        working-directory: ./dd-trace-rb
+        run: |
+          gemfile="$PWD/gemfiles/ruby-$(ruby -e 'print RUBY_VERSION[/\A\d+\.\d+/]').gemfile"
+          echo "BUNDLE_GEMFILE=$gemfile" >> "$GITHUB_ENV"
+          if [ ! -f "$gemfile.lock" ]; then
+            echo "BUNDLE_COOLDOWN=0" >> "$GITHUB_ENV"
+          fi
       - name: Add datadog-ruby_core_source
         working-directory: ./dd-trace-rb
         run: |
-          bundle add datadog-ruby_core_source --path=../datadog-ruby_core_source
+          # Relative paths would resolve from the gemfile's directory.
+          bundle add datadog-ruby_core_source --path="$GITHUB_WORKSPACE/datadog-ruby_core_source"
           bundle info datadog-ruby_core_source
 
       - name: Compile and validate it works
