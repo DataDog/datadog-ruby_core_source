@@ -54,6 +54,15 @@ module Datadog
       if (RUBY_REVISION.is_a? String or RUBY_REVISION > 0) and File.directory?(expected_directory)
         expected_directory
       else
+        if RUBY_DESCRIPTION.split[1] == "#{RUBY_VERSION}dev"
+          # Find a dev headers snapshot folder, if it exists
+          snapshot = Dir.glob(prefix + "dev-#{RUBY_VERSION}-*").find { |dir| File.directory?(dir) }
+          if snapshot
+            fallback_source_warning(ruby_dir, File.basename(snapshot))
+            return snapshot
+          end
+        end
+
         # Fallback to an older version.
         ruby_version = Gem::Version.new(RUBY_VERSION)
         path, = Dir.glob(prefix + 'ruby-*').
