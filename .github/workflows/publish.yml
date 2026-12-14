@@ -31,7 +31,7 @@ jobs:
       - name: Read gem version
         id: version
         run: echo "version=$(ruby -e 'require "./lib/datadog/ruby_core_source/version"; print Datadog::RubyCoreSource::VERSION')" >> "$GITHUB_OUTPUT"
-      - uses: rubygems/release-gem@e9a6361a0b14562539327c2a02373edc56dd3169 # v1.1.4
+      - uses: rubygems/release-gem@5c53f5308233b7c0f47411f0471b3faae6fa57b2 # v1.4.2
 
   notify-consumers:
     name: Notify consumers
