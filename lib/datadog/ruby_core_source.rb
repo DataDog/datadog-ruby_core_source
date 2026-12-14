@@ -17,10 +17,10 @@ module Datadog
         return true
       end
 
-      ruby_dir = if RUBY_PATCHLEVEL < 0
-        extract_beta_ruby_version
-      else
+      ruby_dir = if stable_ruby?
         "ruby-#{RUBY_VERSION}-p#{RUBY_PATCHLEVEL}"
+      else
+        extract_beta_ruby_version
       end
 
       # Check if core headers were already downloaded; if so, use them
@@ -54,8 +54,13 @@ module Datadog
       if (RUBY_REVISION.is_a? String or RUBY_REVISION > 0) and File.directory?(expected_directory)
         expected_directory
       else
-        if RUBY_DESCRIPTION.split[1] == "#{RUBY_VERSION}dev"
+        if stable_ruby? || dev_ruby?
           # Find a dev headers snapshot folder, if it exists
+          #
+          # Since we assume the dev snapshot is the most recent set of headers for this Ruby version:
+          # * Keep at most one dev snapshot per Ruby version.
+          # * Remove it when importing a newer preview or RC for that version.
+          # * Remove it when importing the stable headers for that version.
           snapshot = Dir.glob(prefix + "dev-#{RUBY_VERSION}-*").find { |dir| File.directory?(dir) }
           if snapshot
             fallback_source_warning(ruby_dir, File.basename(snapshot))
@@ -75,6 +80,14 @@ module Datadog
         fallback_source_warning(ruby_dir, version)
         path
       end
+    end
+
+    def self.stable_ruby?
+      RUBY_PATCHLEVEL >= 0
+    end
+
+    def self.dev_ruby?
+      RUBY_DESCRIPTION.split[1] == "#{RUBY_VERSION}dev"
     end
 
     def self.ruby_source_dir_version(dir)

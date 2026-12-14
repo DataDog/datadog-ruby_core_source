@@ -45,9 +45,11 @@ RSpec.describe Datadog::RubyCoreSource do
 
     shared_context 'with packaged header directories' do
       let(:ruby_version) { '4.1.0' }
+      let(:patchlevel) { -1 }
       let(:ruby_dir) { described_class.extract_beta_ruby_version }
 
       before do
+        stub_const('RUBY_PATCHLEVEL', patchlevel)
         stub_const('RUBY_DESCRIPTION', "ruby #{ruby_version}#{version_suffix} [x86_64-linux]")
         @temp_dir = Dir.mktmpdir('ruby-core-source-spec-')
         header_dirs.each { |dir| FileUtils.mkdir_p("#{@temp_dir}/ruby_core_source/#{dir}") }
@@ -71,6 +73,32 @@ RSpec.describe Datadog::RubyCoreSource do
           result = described_class.deduce_packaged_source_dir(ruby_dir, relative_to: @temp_dir)
           expect(result).to end_with('/dev-4.1.0-20261214')
           expect(File.directory?(result)).to be true
+        end
+      end
+
+      context 'when current ruby is a stable release' do
+        let(:version_suffix) { '' }
+        let(:patchlevel) { 0 }
+        let(:ruby_dir) { 'ruby-4.1.0-p0' }
+
+        it 'falls back to the same-version snapshot before preview headers' do
+          expect(described_class).to receive(:fallback_source_warning).with(ruby_dir, 'dev-4.1.0-20261214')
+
+          result = described_class.deduce_packaged_source_dir(ruby_dir, relative_to: @temp_dir)
+          expect(result).to end_with('/dev-4.1.0-20261214')
+          expect(File.directory?(result)).to be true
+        end
+
+        context 'when the exact stable headers exist' do
+          let(:header_dirs) { super() + [ruby_dir] }
+
+          it 'returns the exact match without a fallback warning' do
+            expect(described_class).not_to receive(:fallback_source_warning)
+
+            result = described_class.deduce_packaged_source_dir(ruby_dir, relative_to: @temp_dir)
+            expect(result).to end_with("/#{ruby_dir}")
+            expect(File.directory?(result)).to be true
+          end
         end
       end
 
