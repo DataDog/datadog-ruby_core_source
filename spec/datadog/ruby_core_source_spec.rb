@@ -5,11 +5,16 @@ require 'tmpdir'
 
 RSpec.describe Datadog::RubyCoreSource do
   describe '.deduce_packaged_source_dir' do
+    let(:stable_ruby_patchlevel) { 0 }
+    let(:unstable_ruby_patchlevel) { -1 }
+
     before do
       stub_const('RUBY_VERSION', ruby_version)
+      stub_const('RUBY_PATCHLEVEL', patchlevel)
     end
 
     context 'when a stable exact match exists' do
+      let(:patchlevel) { stable_ruby_patchlevel }
       let(:ruby_version) { '3.4.0' }
       let(:ruby_dir) { 'ruby-3.4.0-p0' }
 
@@ -20,7 +25,8 @@ RSpec.describe Datadog::RubyCoreSource do
       end
     end
 
-    context 'when a preview exact match exists' do
+    context 'when an unstable (preview/rc) exact match exists' do
+      let(:patchlevel) { unstable_ruby_patchlevel }
       let(:ruby_version) { '4.0.0' } # Important: "preview" label doesn't show up on RUBY_VERSION
       let(:ruby_dir) { 'ruby-4.0.0-preview2' }
 
@@ -44,7 +50,8 @@ RSpec.describe Datadog::RubyCoreSource do
     end
 
     context 'when exact match does not exist' do
-      context 'with a patch version upgrade and there are no preview headers' do
+      context 'with a stable ruby' do
+        let(:patchlevel) { stable_ruby_patchlevel }
         let(:ruby_version) { '3.4.1' }
         let(:ruby_dir) { 'ruby-3.4.1-p0' }
 
@@ -57,29 +64,41 @@ RSpec.describe Datadog::RubyCoreSource do
         end
       end
 
-      context 'with a patch version upgrade and there are preview headers' do
-        let(:ruby_version) { '4.0.1' }
-        let(:ruby_dir) { 'ruby-4.0.1-p0' }
+      context 'with a stable version and newer preview/rc headers' do
+        let(:patchlevel) { stable_ruby_patchlevel }
+        let(:ruby_version) { '4.1.1' }
+        let(:ruby_dir) { 'ruby-4.1.1-p0' }
 
-        it 'falls back to the closest older version' do
-          expect(described_class).to receive(:fallback_source_warning).with(ruby_dir, 'ruby-4.0.0-p0')
+        it 'falls back to the closest older stable version' do
+          Dir.mktmpdir do |root|
+            %w[ruby-4.1.0-p0 ruby-4.1.1-preview2 ruby-4.1.1-rc1].each do |dir|
+              FileUtils.mkdir_p("#{root}/ruby_core_source/#{dir}")
+            end
+            expect(described_class).to receive(:fallback_source_warning).with(ruby_dir, 'ruby-4.1.0-p0')
 
-          result = described_class.deduce_packaged_source_dir(ruby_dir)
-          expect(result).to end_with('/ruby-4.0.0-p0')
-          expect(File.directory?(result)).to be true
+            result = described_class.deduce_packaged_source_dir(ruby_dir, relative_to: root)
+            expect(result).to end_with('/ruby-4.1.0-p0')
+            expect(File.directory?(result)).to be true
+          end
+        end
+
+        it 'never picks unstable headers' do
+          Dir.mktmpdir do |root|
+            FileUtils.mkdir_p("#{root}/ruby_core_source/ruby-4.1.1-preview2")
+            expect(described_class.deduce_packaged_source_dir(ruby_dir, relative_to: root)).to be_nil
+          end
         end
       end
 
-      context 'with a preview version' do
-        let(:ruby_version) { '4.0.0' } # Important: "preview" label doesn't show up on RUBY_VERSION
-        let(:ruby_dir) { 'ruby-4.0.0-preview3' }
+      context 'with an unstable version' do
+        let(:patchlevel) { unstable_ruby_patchlevel }
+        let(:ruby_version) { '4.0.0' }
 
-        it 'falls back to the stable version' do
-          expect(described_class).to receive(:fallback_source_warning).with(ruby_dir, 'ruby-4.0.0-p0')
-
-          result = described_class.deduce_packaged_source_dir(ruby_dir)
-          expect(result).to end_with('/ruby-4.0.0-p0')
-          expect(File.directory?(result)).to be true
+        %w[ruby-4.0.0-preview3 ruby-4.0.0-rc1 ruby-4.0.0].each do |ruby_dir|
+          it "never picks non-exact headers for #{ruby_dir}, including stable ones" do
+            expect(described_class).not_to receive(:fallback_source_warning)
+            expect(described_class.deduce_packaged_source_dir(ruby_dir)).to be_nil
+          end
         end
       end
     end

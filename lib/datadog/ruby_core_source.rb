@@ -17,10 +17,10 @@ module Datadog
         return true
       end
 
-      ruby_dir = if RUBY_PATCHLEVEL < 0
-        extract_beta_ruby_version
-      else
+      ruby_dir = if stable_ruby?
         "ruby-#{RUBY_VERSION}-p#{RUBY_PATCHLEVEL}"
+      else
+        extract_beta_ruby_version
       end
 
       # Check if core headers were already downloaded; if so, use them
@@ -36,8 +36,8 @@ module Datadog
 
       # Look for sources that ship with gem
       dest_dir = ENV["DATADOG_RUBY_HEADERS_OVERRIDE"] || deduce_packaged_source_dir(ruby_dir)
+      no_source_abort(ruby_dir) unless dest_dir && File.directory?(dest_dir)
       $stderr.puts "Using datadog-ruby_core_source headers from #{dest_dir}"
-      no_source_abort(ruby_dir) unless File.directory?(dest_dir)
 
       with_cppflags("-I" + dest_dir) {
         if hdrs.call
@@ -48,23 +48,34 @@ module Datadog
       return false
     end
 
+    def self.stable_ruby?
+      RUBY_PATCHLEVEL >= 0
+    end
+
     def self.deduce_packaged_source_dir(ruby_dir, relative_to: File.dirname(__FILE__))
       prefix = relative_to + '/ruby_core_source/'
       expected_directory = prefix + ruby_dir
       if (RUBY_REVISION.is_a? String or RUBY_REVISION > 0) and File.directory?(expected_directory)
+        # We have the exact headers for the current Ruby version
         expected_directory
-      else
-        # Fallback to an older version.
+      elsif stable_ruby?
+        # Fallback to an older stable version (e.g. use 4.0.0 headers for 4.0.1)
         ruby_version = Gem::Version.new(RUBY_VERSION)
         path, = Dir.glob(prefix + 'ruby-*').
           select { |d| File.directory?(d) }.
           map { |d| [d, ruby_source_dir_version(d)] }.
+          reject { |(_, v)| v.prerelease? }.
           sort { |(_, v1), (_, v2)| -(v1 <=> v2) }.
           find { |(_, v)| v <= ruby_version }
+
+        return unless path
 
         version = File.basename(path)
         fallback_source_warning(ruby_dir, version)
         path
+      else
+        # We're on a preview/rc/master build, and there's no headers for it
+        nil
       end
     end
 
