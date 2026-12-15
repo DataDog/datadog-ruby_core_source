@@ -48,7 +48,7 @@ module Datadog
     def self.deduce_packaged_source_dir(ruby_dir, relative_to: File.dirname(__FILE__))
       prefix = relative_to + '/ruby_core_source/'
       expected_directory = prefix + ruby_dir
-      if (RUBY_REVISION.is_a? String or RUBY_REVISION > 0) and File.directory?(expected_directory)
+      if File.directory?(expected_directory)
         # We have the exact headers for the current Ruby version
         expected_directory
       elsif stable_ruby?
