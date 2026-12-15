@@ -41,7 +41,6 @@ jobs:
           - { ruby_version: '4.0.5' } # Last version using 4.0.0 headers
           - { ruby_version: '4.0.6' } # Uses own headers
           - { ruby_version: '4.0'   } # Last version using 4.0.6 headers
-          - { ruby_version: '4.1.0-preview1' } # Uses own headers
           - { ruby_version: '4.1.0-preview2' } # Uses own headers
 
     steps:
