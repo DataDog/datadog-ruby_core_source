@@ -1,9 +1,48 @@
 require 'spec_helper'
 require 'datadog/ruby_core_source'
 require 'fileutils'
+require 'mkmf'
 require 'tmpdir'
 
 RSpec.describe Datadog::RubyCoreSource do
+  describe '.create_makefile_with_core' do
+    subject(:result) { described_class.create_makefile_with_core(header_check, 'test_extension') }
+
+    before do
+      allow(described_class).to receive(:deduce_packaged_source_dir).and_return(packaged_source_dir)
+    end
+
+    context 'when matching headers exist' do
+      let(:packaged_source_dir) { __dir__ }
+
+      context 'when the header check passes' do
+        let(:header_check) { proc { $CPPFLAGS == "-I#{packaged_source_dir}" } }
+
+        it 'creates the Makefile and returns true' do
+          expect(described_class).to receive(:create_makefile).with('test_extension')
+          expect(result).to be(true)
+        end
+      end
+
+      context 'when the header check fails' do
+        let(:header_check) { proc { false } }
+
+        it do
+          expect(result).to be(false)
+        end
+      end
+    end
+
+    context 'when matching headers do not exist' do
+      let(:packaged_source_dir) { nil }
+      let(:header_check) { proc { false } }
+
+      it do
+        expect(result).to eq(:no_matching_headers)
+      end
+    end
+  end
+
   describe '.deduce_packaged_source_dir' do
     let(:stable_ruby_patchlevel) { 0 }
     let(:unstable_ruby_patchlevel) { -1 }

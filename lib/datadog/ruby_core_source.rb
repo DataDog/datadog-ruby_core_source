@@ -36,7 +36,7 @@ module Datadog
 
       # Look for sources that ship with gem
       dest_dir = ENV["DATADOG_RUBY_HEADERS_OVERRIDE"] || deduce_packaged_source_dir(ruby_dir)
-      no_source_abort(ruby_dir) unless dest_dir && File.directory?(dest_dir)
+      return :no_matching_headers unless dest_dir && File.directory?(dest_dir)
       $stderr.puts "Using datadog-ruby_core_source headers from #{dest_dir}"
 
       with_cppflags("-I" + dest_dir) {
@@ -98,15 +98,6 @@ module Datadog
 **************************************************************************
 No source for #{ruby_version} (revision #{RUBY_REVISION}) provided with
 datadog-ruby_core_source gem. Falling back to #{fallback_version}.
-**************************************************************************
-STR
-    end
-
-    def self.no_source_abort(ruby_version)
-      abort <<-STR
-Makefile creation failed
-**************************************************************************
-No source for #{ruby_version} provided with datadog-ruby_core_source gem.
 **************************************************************************
 STR
     end
