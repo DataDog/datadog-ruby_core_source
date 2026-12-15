@@ -8,6 +8,13 @@ RSpec.describe Datadog::RubyCoreSource do
     let(:stable_ruby_patchlevel) { 0 }
     let(:unstable_ruby_patchlevel) { -1 }
 
+    around do |example|
+      Dir.mktmpdir('ruby-core-source-spec-') do |dir|
+        @temp_dir = dir
+        example.run
+      end
+    end
+
     before do
       stub_const('RUBY_VERSION', ruby_version)
       stub_const('RUBY_PATCHLEVEL', patchlevel)
@@ -33,17 +40,12 @@ RSpec.describe Datadog::RubyCoreSource do
       # We no longer ship preview headers for Ruby 4 but let's pretend they're still around so we can test the code in
       # a more realistic manner
       before do
-        @temp_dir_with_preview = Dir.mktmpdir('ruby-core-source-spec-')
-        FileUtils.cp_r(File.expand_path('../../lib/datadog/ruby_core_source', __dir__), @temp_dir_with_preview)
-        FileUtils.cp_r("#{@temp_dir_with_preview}/ruby_core_source/ruby-4.0.0-p0", "#{@temp_dir_with_preview}/ruby_core_source/ruby-4.0.0-preview2")
-      end
-
-      after do
-        FileUtils.remove_entry(@temp_dir_with_preview)
+        FileUtils.cp_r(File.expand_path('../../lib/datadog/ruby_core_source', __dir__), @temp_dir)
+        FileUtils.cp_r("#{@temp_dir}/ruby_core_source/ruby-4.0.0-p0", "#{@temp_dir}/ruby_core_source/ruby-4.0.0-preview2")
       end
 
       it 'returns the exact match directory' do
-        result = described_class.deduce_packaged_source_dir(ruby_dir, relative_to: @temp_dir_with_preview)
+        result = described_class.deduce_packaged_source_dir(ruby_dir, relative_to: @temp_dir)
         expect(result).to end_with('/ruby-4.0.0-preview2')
         expect(File.directory?(result)).to be true
       end
@@ -70,23 +72,19 @@ RSpec.describe Datadog::RubyCoreSource do
         let(:ruby_dir) { 'ruby-4.1.1-p0' }
 
         it 'falls back to the closest older stable version' do
-          Dir.mktmpdir do |root|
-            %w[ruby-4.1.0-p0 ruby-4.1.1-preview2 ruby-4.1.1-rc1].each do |dir|
-              FileUtils.mkdir_p("#{root}/ruby_core_source/#{dir}")
-            end
-            expect(described_class).to receive(:fallback_source_warning).with(ruby_dir, 'ruby-4.1.0-p0')
-
-            result = described_class.deduce_packaged_source_dir(ruby_dir, relative_to: root)
-            expect(result).to end_with('/ruby-4.1.0-p0')
-            expect(File.directory?(result)).to be true
+          %w[ruby-4.1.0-p0 ruby-4.1.1-preview2 ruby-4.1.1-rc1].each do |dir|
+            FileUtils.mkdir_p("#{@temp_dir}/ruby_core_source/#{dir}")
           end
+          expect(described_class).to receive(:fallback_source_warning).with(ruby_dir, 'ruby-4.1.0-p0')
+
+          result = described_class.deduce_packaged_source_dir(ruby_dir, relative_to: @temp_dir)
+          expect(result).to end_with('/ruby-4.1.0-p0')
+          expect(File.directory?(result)).to be true
         end
 
         it 'never picks unstable headers' do
-          Dir.mktmpdir do |root|
-            FileUtils.mkdir_p("#{root}/ruby_core_source/ruby-4.1.1-preview2")
-            expect(described_class.deduce_packaged_source_dir(ruby_dir, relative_to: root)).to be_nil
-          end
+          FileUtils.mkdir_p("#{@temp_dir}/ruby_core_source/ruby-4.1.1-preview2")
+          expect(described_class.deduce_packaged_source_dir(ruby_dir, relative_to: @temp_dir)).to be_nil
         end
       end
 
