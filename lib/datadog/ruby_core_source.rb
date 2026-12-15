@@ -1,5 +1,4 @@
 require 'datadog/ruby_core_source/version'
-require 'rbconfig'
 
 module Datadog
   module RubyCoreSource
@@ -8,6 +7,9 @@ module Datadog
         # Revision can be found at `revision.h` of ruby sources.
         # Format of this hash:
         # <RUBY_REVISION> => '<sources directory name>', e.g. `61243 => 'ruby-2.5.0-rc1'`
+
+        # Ruby 3.4.0 was released with RUBY_PATCHLEVEL -1 (and `3.4.0dev` in RUBY_DESCRIPTION), so it looks like a dev build.
+        'f45010833071b953744658842369e3496dfacb48' => 'ruby-3.4.0-p0',
     }
 
     def self.create_makefile_with_core(hdrs, name)
@@ -17,27 +19,18 @@ module Datadog
         return true
       end
 
-      ruby_dir = if RUBY_PATCHLEVEL < 0
-        extract_beta_ruby_version
-      else
+      ruby_dir = if REVISION_MAP.key?(RUBY_REVISION)
+        REVISION_MAP[RUBY_REVISION]
+      elsif stable_ruby?
         "ruby-#{RUBY_VERSION}-p#{RUBY_PATCHLEVEL}"
-      end
-
-      # Check if core headers were already downloaded; if so, use them
-      if RbConfig::CONFIG["rubyhdrdir"]
-        dest_dir = RbConfig::CONFIG["rubyhdrdir"] + "/" + ruby_dir
-        with_cppflags("-I" + dest_dir) {
-          if hdrs.call
-            create_makefile(name)
-            return true
-          end
-        }
+      else
+        extract_beta_ruby_version
       end
 
       # Look for sources that ship with gem
       dest_dir = ENV["DATADOG_RUBY_HEADERS_OVERRIDE"] || deduce_packaged_source_dir(ruby_dir)
+      return :no_matching_headers unless dest_dir && File.directory?(dest_dir)
       $stderr.puts "Using datadog-ruby_core_source headers from #{dest_dir}"
-      no_source_abort(ruby_dir) unless File.directory?(dest_dir)
 
       with_cppflags("-I" + dest_dir) {
         if hdrs.call
@@ -48,23 +41,36 @@ module Datadog
       return false
     end
 
+    def self.stable_ruby?
+      RUBY_PATCHLEVEL >= 0
+    end
+
     def self.deduce_packaged_source_dir(ruby_dir, relative_to: File.dirname(__FILE__))
       prefix = relative_to + '/ruby_core_source/'
       expected_directory = prefix + ruby_dir
-      if (RUBY_REVISION.is_a? String or RUBY_REVISION > 0) and File.directory?(expected_directory)
+      if File.directory?(expected_directory)
+        # We have the exact headers for the current Ruby version
         expected_directory
-      else
-        # Fallback to an older version.
+      elsif stable_ruby?
+        # Fallback to an older stable version (e.g. use 4.0.0 headers for 4.0.1)
         ruby_version = Gem::Version.new(RUBY_VERSION)
+        major_minor = ruby_version.segments.first(2)
         path, = Dir.glob(prefix + 'ruby-*').
           select { |d| File.directory?(d) }.
           map { |d| [d, ruby_source_dir_version(d)] }.
+          reject { |(_, v)| v.prerelease? }.
+          select { |(_, v)| v.segments.first(2) == major_minor }.
           sort { |(_, v1), (_, v2)| -(v1 <=> v2) }.
           find { |(_, v)| v <= ruby_version }
+
+        return unless path
 
         version = File.basename(path)
         fallback_source_warning(ruby_dir, version)
         path
+      else
+        # We're on a preview/rc/master build, and there's no headers for it
+        nil
       end
     end
 
@@ -85,15 +91,6 @@ module Datadog
 **************************************************************************
 No source for #{ruby_version} (revision #{RUBY_REVISION}) provided with
 datadog-ruby_core_source gem. Falling back to #{fallback_version}.
-**************************************************************************
-STR
-    end
-
-    def self.no_source_abort(ruby_version)
-      abort <<-STR
-Makefile creation failed
-**************************************************************************
-No source for #{ruby_version} provided with datadog-ruby_core_source gem.
 **************************************************************************
 STR
     end

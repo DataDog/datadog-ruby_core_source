@@ -6,18 +6,6 @@ This gem is a fork of [debase-ruby\_core\_source](https://github.com/ruby-debug/
 
 ## Usage
 
-Example use in extconf.rb:
-
-```ruby
-require 'datadog/ruby_core_source'
-hdrs = proc { have_header("vm_core.h") and have_header("iseq.h") }
-dir_config("ruby") # allow user to pass in non-standard core include directory
-if !Datadog::RubyCoreSource::create_makefile_with_core(hdrs, "foo")
-  # error
-  exit(1)
-end
-```
-
 To add another ruby version's source to this gem's directory:
 
     $ rake add_source VERSION=2.1.3 PATCHLEVEL=242
