@@ -1,5 +1,4 @@
 require 'datadog/ruby_core_source/version'
-require 'rbconfig'
 
 module Datadog
   module RubyCoreSource
@@ -26,17 +25,6 @@ module Datadog
         "ruby-#{RUBY_VERSION}-p#{RUBY_PATCHLEVEL}"
       else
         extract_beta_ruby_version
-      end
-
-      # Check if core headers were already downloaded; if so, use them
-      if RbConfig::CONFIG["rubyhdrdir"]
-        dest_dir = RbConfig::CONFIG["rubyhdrdir"] + "/" + ruby_dir
-        with_cppflags("-I" + dest_dir) {
-          if hdrs.call
-            create_makefile(name)
-            return true
-          end
-        }
       end
 
       # Look for sources that ship with gem
