@@ -64,6 +64,15 @@ RSpec.describe Datadog::RubyCoreSource do
           expect(result).to end_with('/ruby-3.4.0-p0')
           expect(File.directory?(result)).to be true
         end
+
+        context 'when no headers exist for the same minor version' do
+          let(:ruby_version) { '3.6.0' }
+          let(:ruby_dir) { 'ruby-3.6.0-p0' }
+
+          it 'does not try to use newer or older headers' do
+            expect(described_class.deduce_packaged_source_dir(ruby_dir)).to be_nil
+          end
+        end
       end
 
       context 'with a stable version and newer preview/rc headers' do

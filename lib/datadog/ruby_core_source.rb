@@ -61,10 +61,12 @@ module Datadog
       elsif stable_ruby?
         # Fallback to an older stable version (e.g. use 4.0.0 headers for 4.0.1)
         ruby_version = Gem::Version.new(RUBY_VERSION)
+        major_minor = ruby_version.segments.first(2)
         path, = Dir.glob(prefix + 'ruby-*').
           select { |d| File.directory?(d) }.
           map { |d| [d, ruby_source_dir_version(d)] }.
           reject { |(_, v)| v.prerelease? }.
+          select { |(_, v)| v.segments.first(2) == major_minor }.
           sort { |(_, v1), (_, v2)| -(v1 <=> v2) }.
           find { |(_, v)| v <= ruby_version }
 
