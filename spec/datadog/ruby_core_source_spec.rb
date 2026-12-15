@@ -41,6 +41,23 @@ RSpec.describe Datadog::RubyCoreSource do
         expect(result).to eq(:no_matching_headers)
       end
     end
+
+    context 'on Ruby 3.4.0, which was released with RUBY_PATCHLEVEL -1' do
+      let(:packaged_source_dir) { nil }
+      let(:header_check) { proc { false } }
+
+      before do
+        stub_const('RUBY_VERSION', '3.4.0')
+        stub_const('RUBY_PATCHLEVEL', -1)
+        stub_const('RUBY_REVISION', 'f45010833071b953744658842369e3496dfacb48')
+        stub_const('RUBY_DESCRIPTION', 'ruby 3.4.0dev (2024-12-25 master f450108330) +PRISM [x86_64-linux]')
+      end
+
+      it 'uses the ruby-3.4.0-p0 headers' do
+        result
+        expect(described_class).to have_received(:deduce_packaged_source_dir).with('ruby-3.4.0-p0')
+      end
+    end
   end
 
   describe '.deduce_packaged_source_dir' do

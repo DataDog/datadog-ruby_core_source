@@ -8,6 +8,9 @@ module Datadog
         # Revision can be found at `revision.h` of ruby sources.
         # Format of this hash:
         # <RUBY_REVISION> => '<sources directory name>', e.g. `61243 => 'ruby-2.5.0-rc1'`
+
+        # Ruby 3.4.0 was released with RUBY_PATCHLEVEL -1 (and `3.4.0dev` in RUBY_DESCRIPTION), so it looks like a dev build.
+        'f45010833071b953744658842369e3496dfacb48' => 'ruby-3.4.0-p0',
     }
 
     def self.create_makefile_with_core(hdrs, name)
@@ -17,7 +20,9 @@ module Datadog
         return true
       end
 
-      ruby_dir = if stable_ruby?
+      ruby_dir = if REVISION_MAP.key?(RUBY_REVISION)
+        REVISION_MAP[RUBY_REVISION]
+      elsif stable_ruby?
         "ruby-#{RUBY_VERSION}-p#{RUBY_PATCHLEVEL}"
       else
         extract_beta_ruby_version
